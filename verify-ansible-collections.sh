@@ -134,7 +134,7 @@ normalize() {
 resolve() {
   at=$1; hops=0
   while [ $hops -lt 10 ]; do
-    [ -z "${2:-}" ] || [ $hops -eq 0 ] || [ "$at" != "$2" ] || return 0
+    [ $# -eq 1 ] || [ $hops -eq 0 ] || [ "$at" != "$2" ] || return 0
     line=$(P=$at awk -F '\t' 'BEGIN { p = ENVIRON["P"] }
       $2 == p { print $1 "\t"; exit }
       $1 ~ /^120000/ && index(p, $2 "/") == 1 { print $1 "\t" substr(p, length($2) + 1) "\t" $2; exit }' "$TMP/tree") || return 2
@@ -146,7 +146,7 @@ resolve() {
         target=$(repo cat-file blob "${entry##* }" 2>/dev/null) || return 2
         case $target in /*) return 1 ;; esac
         at=$(normalize "$(dirname "$link")/$target$rest") || return 1 ;;
-      *) [ -z "${2:-}" ] || return 1; echo "${entry##* }"; return 0 ;;
+      *) [ $# -eq 1 ] || return 1; echo "${entry##* }"; return 0 ;;
     esac
     hops=$((hops + 1))
   done
@@ -250,8 +250,9 @@ compare() {
       HOP*) # ansible-galaxy rewrites links: accept another path to the same target
         f=$(printf '%s\n' "$gap" | cut -f 3); t=$(readlink "$D/$f")
         case $t in
-          /*) ;;
-          *) if [ -e "$D/$f" ] && t=$(normalize "$(dirname "$PREFIX$f")/$t"); then
+          # The system would follow a link before applying a .. that comes after it
+          /* | *[!./]*/..* | *.../..*) ;;
+          *) if [ -e "$D/$f" ] && t=$(normalize "$(dirname "$PREFIX$f")/$t") && [ -n "$t" ]; then
                resolve "$PREFIX$f" "$t"
                case $? in 0) continue ;; 2) BROKEN=1; break ;; esac
                h=$(resolve "$PREFIX$f") && [ "$h" = "$(resolve "$t")" ] && continue
@@ -269,7 +270,7 @@ compare() {
     b=${c##*/}; s=${c%/__pycache__/*}/${b%%.*}.py
     case $c in
       */__pycache__/*/*) ;;
-      *.pyc) [ -f "$D/$s" ] && { PYC=$((PYC + 1)); continue; } ;;
+      *.pyc) [ -f "$D/$s" ] && [ ! -L "$D/$c" ] && { PYC=$((PYC + 1)); continue; } ;;
     esac
     GAPS=$((GAPS + 1)); printf 'unexpected in __pycache__: %s\n' "$c"
   done <"$TMP/p" >>"$TMP/out"

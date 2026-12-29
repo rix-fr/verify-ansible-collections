@@ -95,6 +95,15 @@ lk l1; (cd $D/plugins/modules && rm chain.py && ln -s ../modules/a.py chain.py);
 lk l2; (cd $D/plugins/modules && rm chain.py && ln -s b.py chain.py); t link-other-target 1 'modified: plugins/modules/chain.py' $W/l2
 lk l3; (cd $D/plugins/modules && rm chain.py && ln -s /etc/hosts chain.py); t link-outside 1 'modified: plugins/modules/chain.py' $W/l3
 lk l3b; (cd $D/plugins/modules && rm chain.py && ln -s chain.py chain.py); t link-to-itself 1 'modified: plugins/modules/chain.py' $W/l3b
+lk l3c; (cd $D/plugins/modules && mkdir __pycache__ && rm chain.py && ln -s __pycache__/a.cpython-311.pyc/../../a.py chain.py)
+mkdir -p $W/evil/x/y; echo evil >$W/evil/a.py; ln -s $W/evil/x/y $D/plugins/modules/__pycache__/a.cpython-311.pyc
+t link-through-link 1 'modified: plugins/modules/chain.py' $W/l3c
+t linked-bytecode 1 'unexpected in __pycache__' $W/l3c
+lk l3d; (cd $D/plugins/modules && rm chain.py && ln -s ../../.. chain.py); t link-to-parent 1 'modified: plugins/modules/chain.py' $W/l3d
+U2=$W/up/acme/flat; mkdir -p $U2/plugins; (cd $U2 && git init -q . && printf 'namespace: acme\nname: flat\n' >galaxy.yml && cd plugins && echo a >a.py && ln -s a.py l.py && cd .. && git add -A && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm t && git -c tag.gpgsign=false tag v1.0.0)
+D=$W/l3e/ansible_collections/acme/flat; mkdir -p $D/plugins; cp $U2/galaxy.yml $D/; cp $U2/plugins/a.py $D/plugins/; ln -s .. $D/plugins/l.py
+printf ' "namespace": "acme",\n "name": "flat",\n "version": "1.0.0",\n "repository": "file://%s"\n' "$U2" >$D/MANIFEST.json
+t link-to-root 1 'modified: plugins/l.py' $W/l3e
 lk l4; (cd $D/plugins/modules && rm chain.py && cp a.py chain.py); t link-as-file 0 '^\[OK\]' $W/l4
 lk l5; (cd $D/plugins/modules && rm chain.py && echo x >chain.py); t link-as-other-file 1 'modified: plugins/modules/chain.py' $W/l5
 lk l6; (cd $D/plugins && rm action && cp -R modules action); t directory-link-as-copy 0 '^\[OK\]' $W/l6
